@@ -115,6 +115,20 @@ class TestRun(Env):
         self.assertEqual(argv[argv.index("--model") + 1], "gemini-4-hydrogen-low")
         self.assertIn(str(f.resolve()), argv[argv.index("-p") + 1])
 
+    def test_nfc_path_is_matched_to_nfd_name_on_disk(self):
+        # macOS は日本語のフォルダ名を NFD で保存する。NFC で渡されても、ディスク上の表記で委任先へ渡す
+        import unicodedata
+        nfd = unicodedata.normalize("NFD", "整理フォルダ")
+        d = self.work / nfd
+        d.mkdir()
+        (d / "memo.md").write_text("x\n")
+        nfc = str(self.work / unicodedata.normalize("NFC", "整理フォルダ"))
+        code, out, err = self.run_cli("summarize", "-f", nfc + "/memo.md", "-C", nfc)
+        self.assertEqual(code, 0, err)
+        argv = self.calls()[0]["argv"]
+        self.assertIn(str((d / "memo.md").resolve()), argv[argv.index("-p") + 1])
+        self.assertNotIn("--add-dir", argv)
+
     def test_file_outside_cwd_is_added_as_dir(self):
         other = self.tmp / "other"
         other.mkdir()

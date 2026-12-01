@@ -10,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import unicodedata
 from pathlib import Path
 
 from . import __version__, backends, guard, implement, runlog
@@ -99,16 +100,37 @@ def _compose(preamble: str, prompt: str, files: list[Path]) -> str:
     return f"{preamble}\n\n{body}" if preamble else body
 
 
+def _real(p: str) -> Path:
+    """realpath を取り、各要素の名前をディスク上の表記(NFC/NFD)に合わせる。
+
+    macOS では日本語のフォルダ名が NFD で保存され、引数のパスは NFC のことが多い。
+    agy は作業ディレクトリ(getcwd の NFD)と表記の違うパスを外部扱いにし、
+    headless では read_file が拒否されるため、表記をそろえて渡す。
+    """
+    real = os.path.realpath(Path(p).expanduser())
+    cur = Path(real).anchor or os.sep
+    for part in Path(real).parts[1:]:
+        key = unicodedata.normalize("NFC", part)
+        try:
+            names = os.listdir(cur)
+        except OSError:
+            names = []
+        if part not in names:
+            part = next((n for n in names if unicodedata.normalize("NFC", n) == key), part)
+        cur = os.path.join(cur, part)
+    return Path(cur)
+
+
 def cmd_run(args: argparse.Namespace, cfg: dict) -> int:
     task = cfg["tasks"].get(args.task)
     if task is None:
         _err(f"unknown task {args.task!r}; known: {', '.join(cfg['tasks'])}")
         return EXIT_USAGE
-    cwd = Path(os.path.realpath(Path(args.C).expanduser()))
+    cwd = _real(args.C)
     if not cwd.is_dir():
         _err(f"not a directory: {cwd}")
         return EXIT_USAGE
-    files = [Path(os.path.realpath(Path(f).expanduser())) for f in (args.files or [])]
+    files = [_real(f) for f in (args.files or [])]
     missing = [f for f in files if not f.exists()]
     if missing:
         _err("file not found: " + ", ".join(map(str, missing)))
@@ -124,7 +146,7 @@ def cmd_run(args: argparse.Namespace, cfg: dict) -> int:
         return EXIT_USAGE
     # implement の -f は仕様書で、本文をプロンプトに埋め込むので委任先に読ませる必要はない
     add_dirs = [] if mode == IMPLEMENT else sorted({f.parent for f in files if not str(f).startswith(str(cwd) + os.sep)})
-    add_dirs += [Path(os.path.realpath(Path(d).expanduser())) for d in (args.add_dir or [])]
+    add_dirs += [_real(d) for d in (args.add_dir or [])]
 
     try:
         # gh タスクの委任先はローカルのファイルを一切読めないので、秘匿ファイルを調べる必要はない

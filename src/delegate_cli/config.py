@@ -55,8 +55,9 @@ DEFAULTS: dict[str, Any] = {
             "mode": READ,
             # 作業ディレクトリのファイル一覧をプロンプトに添える
             "list_files": True,
-            # 2026-11-24 の比較(tokenguard README)で、下調べの設問 21/21・引用の検証 16/16。中位で速い
-            "model": "gemini-4-argon-medium",
+            # 2026-11-24 の比較(tokenguard README)では Argon medium が下調べの設問 21/21・引用の検証 16/16。
+            # 2026-12-01 に Argon が agy の一覧から消えたため、Neon medium に替えた。Carbon は遅く高いので使わない(比較実験は未実施)
+            "model": "gemini-4-neon-medium",
             "preamble": "Read-only investigation. Do not modify any file. "
             "Answer with the conclusion first, concisely, citing file paths. "
             "Reply in the language of the request.",
@@ -65,7 +66,7 @@ DEFAULTS: dict[str, Any] = {
             "backend": "agy",
             "fallback": "copilot",
             "mode": READ,
-            "model": "gemini-3.8-flash-low",
+            "model": "gemini-4-hydrogen-low",
             "preamble": "Read-only. Summarize the given files. Do not modify any file. "
             "Reply in the language of the request.",
         },
@@ -73,7 +74,7 @@ DEFAULTS: dict[str, Any] = {
             "backend": "agy",
             "fallback": "copilot",
             "mode": READ,
-            "model": "gemini-4-argon-medium",
+            "model": "gemini-4-neon-medium",
             "preamble": "Answer the question concisely. Do not modify any file. "
             "Reply in the language of the request.",
         },

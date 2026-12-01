@@ -27,7 +27,7 @@ fallback = "copilot"
 preamble = "Read-only investigation. Answer concisely in English."
 
 [tasks.summarize]
-model = "gemini-3.8-flash-low"
+model = "gemini-4-hydrogen-low"
 
 # 独自タスクも追加できる(mode は "read" か "edit")
 [tasks.review]

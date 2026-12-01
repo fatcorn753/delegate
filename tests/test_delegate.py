@@ -99,20 +99,20 @@ class TestRun(Env):
         argv = self.calls()[1]["argv"]
         self.assertNotIn("Files in the working directory", argv[argv.index("-p") + 1])
 
-    def test_survey_and_ask_default_to_argon_medium(self):
+    def test_survey_and_ask_default_to_neon_medium(self):
         for task in ("survey", "ask"):
             code, out, err = self.run_cli(task, "q", "-C", str(self.work))
             self.assertEqual(code, 0, err)
             argv = self.calls()[-1]["argv"]
-            self.assertEqual(argv[argv.index("--model") + 1], "gemini-4-argon-medium")
+            self.assertEqual(argv[argv.index("--model") + 1], "gemini-4-neon-medium")
 
-    def test_summarize_passes_flash_model_and_files(self):
+    def test_summarize_passes_light_model_and_files(self):
         f = self.work / "notes.txt"
         f.write_text("hello")
         code, out, err = self.run_cli("summarize", "-f", str(f), "-C", str(self.work))
         self.assertEqual(code, 0, err)
         argv = self.calls()[0]["argv"]
-        self.assertEqual(argv[argv.index("--model") + 1], "gemini-3.8-flash-low")
+        self.assertEqual(argv[argv.index("--model") + 1], "gemini-4-hydrogen-low")
         self.assertIn(str(f.resolve()), argv[argv.index("-p") + 1])
 
     def test_file_outside_cwd_is_added_as_dir(self):

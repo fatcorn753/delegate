@@ -92,12 +92,20 @@ def _file_listing(cwd: Path, guard_cfg: dict, limit: int = 400) -> str:
     return "\n".join(paths)
 
 
-def _compose(preamble: str, prompt: str, files: list[Path]) -> str:
+def _compose(preamble: str, prompt: str, files: list[Path], cwd: Path | None = None) -> str:
     body = prompt
     if files:
-        listed = "\n".join(f"- {f}" for f in files)
+        # 作業ディレクトリ内のファイルは相対パスで示す。絶対パスだと、モデルが日本語のフォルダ名を
+        # NFC で打ち直して作業ディレクトリの外と見なされる回があるため
+        listed = "\n".join(f"- {_shown(f, cwd)}" for f in files)
         body = f"Files:\n{listed}\n\n{prompt or 'Summarize these files.'}"
     return f"{preamble}\n\n{body}" if preamble else body
+
+
+def _shown(f: Path, cwd: Path | None) -> str:
+    if cwd is not None and str(f).startswith(str(cwd) + os.sep):
+        return str(f.relative_to(cwd))
+    return str(f)
 
 
 def _real(p: str) -> Path:
@@ -161,7 +169,7 @@ def cmd_run(args: argparse.Namespace, cfg: dict) -> int:
     if mode == IMPLEMENT:
         return cmd_implement(args, cfg, task, cwd, files, prompt, scan, before)
 
-    full_prompt = _compose(task.get("preamble", ""), prompt, files)
+    full_prompt = _compose(task.get("preamble", ""), prompt, files, cwd)
     if task.get("list_files") and mode != GITHUB:
         full_prompt += f"\n\nFiles in the working directory ({cwd}):\n{_file_listing(cwd, cfg['guard'])}"
     run_dir = cwd

@@ -113,7 +113,8 @@ class TestRun(Env):
         self.assertEqual(code, 0, err)
         argv = self.calls()[0]["argv"]
         self.assertEqual(argv[argv.index("--model") + 1], "gemini-4-hydrogen-low")
-        self.assertIn(str(f.resolve()), argv[argv.index("-p") + 1])
+        # 作業ディレクトリ内のファイルは相対パスで示す
+        self.assertIn("- notes.txt", argv[argv.index("-p") + 1])
 
     def test_nfc_path_is_matched_to_nfd_name_on_disk(self):
         # macOS は日本語のフォルダ名を NFD で保存する。NFC で渡されても、ディスク上の表記で委任先へ渡す
@@ -126,8 +127,22 @@ class TestRun(Env):
         code, out, err = self.run_cli("summarize", "-f", nfc + "/memo.md", "-C", nfc)
         self.assertEqual(code, 0, err)
         argv = self.calls()[0]["argv"]
-        self.assertIn(str((d / "memo.md").resolve()), argv[argv.index("-p") + 1])
+        self.assertIn("- memo.md", argv[argv.index("-p") + 1])
         self.assertNotIn("--add-dir", argv)
+        # モデルが NFC で打ち直しても読めるように、NFC 表記の作業ディレクトリを読み取り許可する
+        settings = json.loads(argv[argv.index("--settings") + 1])
+        self.assertEqual(settings["permissions"]["allow"], [f"read_file({unicodedata.normalize('NFC', str(d.resolve()))})"])
+        self.assertIn("write_file(*)", settings["permissions"]["deny"])
+
+    def test_file_outside_cwd_is_listed_with_absolute_path(self):
+        other = self.tmp / "other"
+        other.mkdir()
+        (other / "x.txt").write_text("x\n")
+        code, out, err = self.run_cli("summarize", "-f", str(other / "x.txt"), "-C", str(self.work))
+        self.assertEqual(code, 0, err)
+        argv = self.calls()[0]["argv"]
+        self.assertIn(f"- {(other / 'x.txt').resolve()}", argv[argv.index("-p") + 1])
+        self.assertNotIn("allow", json.loads(argv[argv.index("--settings") + 1])["permissions"])
 
     def test_file_outside_cwd_is_added_as_dir(self):
         other = self.tmp / "other"

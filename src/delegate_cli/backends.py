@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import subprocess
 import time
+import unicodedata
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
@@ -70,10 +71,30 @@ GITHUB_READ_TOOLS = [
 GITHUB_TOOLSETS = ["issues", "pull_requests", "actions", "repos"]
 
 
-def agy_settings(masked: list[Path]) -> dict:
+def nfc_aliases(dirs: list[Path]) -> list[str]:
+    """ディスク上は NFD の名前を持つディレクトリの、NFC 表記。
+
+    モデルがプロンプト中のパスを打ち直すと NFC になる回があり、agy はそれを作業ディレクトリの
+    外と見なして headless で read_file を拒否する。同じディレクトリの別表記なので読み取りを許す。
+    """
+    out = []
+    for d in dirs:
+        nfc = unicodedata.normalize("NFC", str(d))
+        if nfc != str(d) and nfc not in out:
+            out.append(nfc)
+    return out
+
+
+def agy_settings(masked: list[Path], read_dirs: list[Path] | None = None) -> dict:
     deny = list(AGY_READONLY_SETTINGS["permissions"]["deny"])
+    # 秘匿ファイルも NFC 表記で読めないように、両方の表記を拒否する
     deny += [f"read_file({p})" for p in masked]
-    return {**AGY_READONLY_SETTINGS, "permissions": {"deny": deny}}
+    deny += [f"read_file({p})" for p in nfc_aliases(list(masked))]
+    perm: dict = {"deny": deny}
+    allow = [f"read_file({a})" for a in nfc_aliases(read_dirs or [])]
+    if allow:
+        perm["allow"] = allow
+    return {**AGY_READONLY_SETTINGS, "permissions": perm}
 
 
 # agy に編集させるときに通すコマンドの既定。agy の command(...) は語の前方一致。
@@ -110,14 +131,15 @@ def agy_edit_note(settings: dict) -> str:
 
 
 def build_agy_argv(cmd: str, prompt: str, model: str, mode: str, add_dirs: list[Path], timeout: int,
-                   masked: list[Path] | None = None, edit_settings: dict | None = None) -> list[str]:
+                   masked: list[Path] | None = None, edit_settings: dict | None = None,
+                   cwd: Path | None = None) -> list[str]:
     if mode == "edit":
         if edit_settings is None:
             raise BackendError("agy edit needs edit settings")
         settings = edit_settings
         prompt += agy_edit_note(edit_settings)
     elif mode == "read":
-        settings = agy_settings(masked or [])
+        settings = agy_settings(masked or [], ([cwd] if cwd else []) + list(add_dirs))
     else:
         raise BackendError(f"agy backend supports read and edit tasks only (not {mode})")
     argv = [
@@ -247,7 +269,7 @@ def run(name: str, bcfg: dict, prompt: str, cwd: Path, model: str, mode: str,
         if mode == EDIT:
             es = agy_edit_settings(cwd, masked or [], protect or [],
                                    AGY_EDIT_COMMANDS if commands is None else commands)
-        argv = build_agy_argv(cmd, prompt, model, mode, add_dirs, timeout, masked, es)
+        argv = build_agy_argv(cmd, prompt, model, mode, add_dirs, timeout, masked, es, cwd)
         code, out, err, dur = _run(argv, cwd, timeout)
         r = parse_agy(code, out, err)
         r.model = r.model or model or "default"

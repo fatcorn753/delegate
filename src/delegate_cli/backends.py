@@ -110,10 +110,15 @@ def agy_edit_settings(cwd: Path, masked: list[Path], protect: list[Path], comman
     (秘匿ファイルを読めてシェルも使えると、外へ送る経路になるため)。許可にないコマンドを
     headless で求めると実行全体が止まるので、使えるコマンドはプロンプトでも伝える。
     """
-    allow = [f"write_file({cwd})"]
-    deny = ["mcp(*)", f"write_file({cwd / '.git'})"]
-    deny += [f"write_file({p})" for p in protect]
-    deny += [f"read_file({p})" for p in masked]
+    # 日本語のフォルダ名は NFD と NFC の両方の表記で書かれうるので、許可も拒否も両方に出す
+    # (片方だけだと、許可が足りずに止まるか、拒否を別表記で抜けられる)
+    def both(paths: list[Path]) -> list[str]:
+        return [str(p) for p in paths] + nfc_aliases(paths)
+
+    allow = [f"write_file({p})" for p in both([cwd])]
+    deny = ["mcp(*)"] + [f"write_file({p})" for p in both([cwd / ".git"])]
+    deny += [f"write_file({p})" for p in both(list(protect))]
+    deny += [f"read_file({p})" for p in both(list(masked))]
     if protect or not commands:
         deny.append("command(*)")
     else:

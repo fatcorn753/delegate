@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import unicodedata
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -118,7 +119,6 @@ class TestRun(Env):
 
     def test_nfc_path_is_matched_to_nfd_name_on_disk(self):
         # macOS は日本語のフォルダ名を NFD で保存する。NFC で渡されても、ディスク上の表記で委任先へ渡す
-        import unicodedata
         nfd = unicodedata.normalize("NFD", "整理フォルダ")
         d = self.work / nfd
         d.mkdir()
@@ -235,7 +235,6 @@ class TestGuard(Env):
             self.assertEqual(code, cli.EXIT_GUARD, p)
 
     def test_unicode_normalization(self):
-        import unicodedata
         nfd = self.tmp / unicodedata.normalize("NFD", "ダウンロード")
         nfd.mkdir()
         self.cfg.write_text(self.cfg.read_text().replace(
@@ -428,6 +427,22 @@ class TestEdit(Env):
         self.assertNotIn("command(*)", perm["deny"])
         self.assertNotIn("write_file(*)", perm["deny"])
         self.assertIn("ruff check", argv[argv.index("-p") + 1])  # 使えるコマンドをプロンプトでも伝える
+
+    def test_edit_settings_cover_nfc_spelling_of_nfd_dir(self):
+        # 書き込み許可と .git・保護・秘匿の拒否は、NFD と NFC の両方の表記に出す
+        nfd = unicodedata.normalize("NFD", "/r/整理フォルダ")
+        nfc = unicodedata.normalize("NFC", nfd)
+        cwd = Path(nfd)
+        perm = backends.agy_edit_settings(cwd, [cwd / "秘密.env"], [cwd / "保護.txt"], ["git diff"])["permissions"]
+        self.assertEqual(perm["allow"][:2], [f"write_file({nfd})", f"write_file({nfc})"])
+        for path in (f"{nfd}/.git", f"{nfc}/.git"):
+            self.assertIn(f"write_file({path})", perm["deny"])
+        self.assertIn(f"write_file({unicodedata.normalize('NFC', nfd + '/保護.txt')})", perm["deny"])
+        self.assertIn(f"read_file({unicodedata.normalize('NFC', nfd + '/秘密.env')})", perm["deny"])
+        # 英数字だけのパスでは重複を足さない
+        plain = backends.agy_edit_settings(Path("/r/w"), [], [], ["git diff"])["permissions"]
+        self.assertEqual(plain["allow"][0], "write_file(/r/w)")
+        self.assertEqual(sum(a.startswith("write_file") for a in plain["allow"]), 1)
 
     def test_edit_with_secrets_blocks_agy_shell(self):
         self.init_repo()

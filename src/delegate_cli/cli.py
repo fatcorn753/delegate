@@ -230,6 +230,10 @@ def cmd_run(args: argparse.Namespace, cfg: dict) -> int:
                 # 途中まで書き換えた上に別の委任先が重ねて編集すると、どちらの変更か分からなくなる
                 _err(f"{name} failed after changing files; not falling back (review or revert the changes)")
                 break
+            cause = backends.failure_cause(r.error)
+            if cause:
+                hint = backends.FAILURE_HINTS[cause].replace("<task>", args.task)
+                _err(f"WARNING: {name} {cause} failure ({r.model or 'default'}): {hint}")
             if i + 1 < len(chain):
                 first = r.error.strip().splitlines()[0] if r.error.strip() else "no answer"
                 _err(f"{name} failed ({first}); falling back to {chain[i + 1]}")
@@ -323,11 +327,16 @@ def cmd_implement(args: argparse.Namespace, cfg: dict, task: dict, cwd: Path, fi
 
 def cmd_stats(args: argparse.Namespace, cfg: dict) -> int:
     since = time.time() - args.days * 86400 if args.days else None
-    summary = runlog.summarize(runlog.read(log_path(), since))
+    rows = runlog.read(log_path(), since)
+    summary = runlog.summarize(rows)
     if args.json:
         print(json.dumps(summary, ensure_ascii=False, indent=2))
     else:
         print(runlog.format_table(summary))
+        causes = runlog.failure_causes(rows)
+        if causes:
+            print("failures: " + ", ".join(f"{k} {n}" for k, n in causes.items())
+                  + "  (fb = calls that ran because another backend failed)")
     return EXIT_OK
 
 

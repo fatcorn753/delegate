@@ -171,6 +171,25 @@ class TestRun(Env):
         self.assertEqual([r["ok"] for r in recs], [False, True])
         self.assertEqual(recs[1]["fallback_of"], "agy")
 
+    def test_missing_model_warns_before_fallback(self):
+        # モデルが agy から消えると、答えは copilot から返っても設定の直しが要る。目立つ警告を出す
+        err_text = 'error: invalid model selection (--model "gone"): model gone is not recognized as a known model'
+        code, out, err = self.run_cli("ask", "q", "-C", str(self.work),
+                                      env={"FAKE_MODE_AGY": "fail", "FAKE_ERR": err_text})
+        self.assertEqual(code, 0, err)
+        self.assertIn("copilot answer", out)
+        self.assertIn("WARNING: agy model failure", err)
+        self.assertIn("agy models", err)
+        self.assertIn("tasks.ask.model", err)
+        self.assertIn("falling back to copilot", err)
+
+    def test_transient_failure_has_no_warning(self):
+        code, _, err = self.run_cli("ask", "q", "-C", str(self.work),
+                                    env={"FAKE_MODE_AGY": "fail", "FAKE_ERR": "connection reset"})
+        self.assertEqual(code, 0, err)
+        self.assertNotIn("WARNING", err)
+        self.assertIn("falling back to copilot", err)
+
     def test_model_override_not_passed_to_fallback(self):
         code, _, err = self.run_cli("ask", "q", "-C", str(self.work), "--model", "agy-only",
                                     env={"FAKE_MODE_AGY": "fail"})
@@ -617,6 +636,25 @@ class TestStatsAndParsers(Env):
         self.assertIn("0.500", out)
         code, out, _ = self.run_cli("stats", "--days", "1", "--json")
         self.assertEqual([s["backend"] for s in json.loads(out)], ["copilot"])
+
+    def test_stats_counts_fallbacks_and_failure_causes(self):
+        base = {"ts": runlog.now(), "task": "ask", "duration": 1, "tokens_in": 1, "tokens_out": 1, "credits": None}
+        runlog.append(self.log, base | {"backend": "agy", "ok": False,
+                                        "error": "model x is not recognized as a known model"})
+        runlog.append(self.log, base | {"backend": "copilot", "ok": True, "fallback_of": "agy", "credits": 0.1})
+        runlog.append(self.log, base | {"backend": "agy", "ok": False, "error": "RESOURCE_EXHAUSTED (code 429)"})
+        runlog.append(self.log, base | {"backend": "agy", "ok": False, "error": "boom"})
+        code, out, _ = self.run_cli("stats")
+        self.assertEqual(code, 0)
+        self.assertIn("failures: agy model 1, agy quota 1, agy other 1", out)
+        code, out, _ = self.run_cli("stats", "--json")
+        cp = next(x for x in json.loads(out) if x["backend"] == "copilot")
+        self.assertEqual(cp["fallbacks"], 1)
+
+    def test_failure_cause(self):
+        self.assertEqual(backends.failure_cause("jetski: ... auto-denied. Add an allow-rule"), "denied")
+        self.assertEqual(backends.failure_cause("Individual quota reached."), "quota")
+        self.assertIsNone(backends.failure_cause("exit 1/1, no answer"))
 
     def test_stats_empty(self):
         code, out, _ = self.run_cli("stats")

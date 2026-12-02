@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """テスト用の偽 agy / copilot。argv を記録し、FAKE_MODE に応じた出力を返す。
 
-FAKE_MODE: ok | fail | garbage | edit(cwd の target.txt を書き換える)
+FAKE_MODE: ok | fail(FAKE_ERR の文言を stderr に出す)| garbage | edit(cwd の target.txt を書き換える)
           | editfail(agy のみ: target.txt を書き換えてから失敗する)
           | implement(copilot のみ: 呼ばれるたびに impl.txt へ 1 行足し、使用量を session の累計で返す)
 """
@@ -24,7 +24,7 @@ if mode == "editfail":
     print("crashed", file=sys.stderr)
     sys.exit(1)
 if mode == "fail":
-    print("quota exceeded", file=sys.stderr)
+    print(os.environ.get("FAKE_ERR", "quota exceeded"), file=sys.stderr)
     sys.exit(1)
 if mode == "garbage":
     print("not json at all")

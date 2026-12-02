@@ -21,6 +21,28 @@ AGY_READONLY_SETTINGS = {
 }
 
 
+# 委任先の失敗のうち、フォールバックで答えは返っても放っておけないもの。
+# 黙って copilot に回り続けるとクレジットを使うので、原因と直し方を目立たせる。
+FAILURE_HINTS = {
+    "model": "the model is not available any more. Run `agy models` and update tasks.<task>.model "
+             "in the config (or the defaults in delegate_cli/config.py)",
+    "quota": "the backend's quota is used up. Calls fall back (copilot uses credits) until it resets",
+    "denied": "a tool was denied in headless mode. Check the paths and permissions passed to the backend",
+}
+
+
+def failure_cause(error: str) -> str | None:
+    """失敗の文言から原因を分類する。分類できないものは None(一時的な失敗として扱う)。"""
+    e = error.lower()
+    if "not recognized as a known model" in e or "invalid model selection" in e or "model not found" in e:
+        return "model"
+    if "quota" in e or "resource_exhausted" in e or " 429" in e:
+        return "quota"
+    if "auto-denied" in e or "denied=" in e or "permission that headless mode cannot prompt" in e:
+        return "denied"
+    return None
+
+
 @dataclass
 class Result:
     backend: str

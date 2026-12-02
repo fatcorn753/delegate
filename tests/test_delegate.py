@@ -655,6 +655,9 @@ class TestStatsAndParsers(Env):
         self.assertEqual(backends.failure_cause("jetski: ... auto-denied. Add an allow-rule"), "denied")
         self.assertEqual(backends.failure_cause("Individual quota reached."), "quota")
         self.assertIsNone(backends.failure_cause("exit 1/1, no answer"))
+        self.assertEqual(backends.failure_cause("Available models:\n  Gemini 4 Neon (High)"), "model")
+        self.assertEqual(backends.failure_cause("[agy] print timeout after 9m50s with turn in progress"), "timeout")
+        self.assertEqual(backends.failure_cause("timed out after 600s"), "timeout")
 
     def test_stats_empty(self):
         code, out, _ = self.run_cli("stats")

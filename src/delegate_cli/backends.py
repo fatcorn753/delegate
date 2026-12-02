@@ -28,16 +28,22 @@ FAILURE_HINTS = {
              "in the config (or the defaults in delegate_cli/config.py)",
     "quota": "the backend's quota is used up. Calls fall back (copilot uses credits) until it resets",
     "denied": "a tool was denied in headless mode. Check the paths and permissions passed to the backend",
+    "timeout": "the backend ran out of time. The fallback redoes the whole task (often costly): narrow the "
+               "question or pass --timeout",
 }
 
 
 def failure_cause(error: str) -> str | None:
     """失敗の文言から原因を分類する。分類できないものは None(一時的な失敗として扱う)。"""
     e = error.lower()
-    if "not recognized as a known model" in e or "invalid model selection" in e or "model not found" in e:
+    # agy は「Available models:」の一覧を先に出すことがあり、記録の切り詰めで本文が残らない
+    if ("not recognized as a known model" in e or "invalid model selection" in e or "model not found" in e
+            or e.startswith("available models:")):
         return "model"
     if "quota" in e or "resource_exhausted" in e or " 429" in e:
         return "quota"
+    if "print timeout" in e or "timed out after" in e:
+        return "timeout"
     if "auto-denied" in e or "denied=" in e or "permission that headless mode cannot prompt" in e:
         return "denied"
     return None

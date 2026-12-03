@@ -26,7 +26,9 @@ AI コーディングエージェント(Claude Code など)が、作業の一部
 モデルの既定値は、tokenguard の比較実験(2026-11-24)で決めました。下調べ・調べものは、設問の正答と引用の検証が満点だった中で、
 速い Argon medium にしました。要約は、どのモデルも満点だったので、最も軽い Flash low にしました。
 2026-12-01 に agy の一覧から Argon と Flash が消えたため、Argon は Neon medium に、
-Flash low は Hydrogen low に替えました(どちらも試した中で最も速かったもの。Carbon は遅く高いので使いません)。この 2 つは比較実験をしていません。
+Flash low は Hydrogen low に替えました(Carbon は遅く高いので使いません)。2026-12-02 に同じ設問で各 2 回測り、
+Neon medium は下調べ 21/21・21/21(80〜93 秒)、要約 21/21、引用の検証 31/32 で、Argon medium と同等でした。
+Hydrogen low は要約 21/21・21/21(11〜13 秒)でした。Hydrogen medium は下調べで答えが空の回が 4 回中 2 回あり、採りません。
 根拠は [tokenguard の README](https://github.com/fatcorn753/tokenguard#モデルと役割の分担2026-11-24) にあります。
 
 権限は次の設定で絞っています。

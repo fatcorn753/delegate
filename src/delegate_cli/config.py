@@ -56,7 +56,7 @@ DEFAULTS: dict[str, Any] = {
             # 作業ディレクトリのファイル一覧をプロンプトに添える
             "list_files": True,
             # 2026-11-24 の比較(tokenguard README)では Argon medium が下調べの設問 21/21・引用の検証 16/16。
-            # 2026-12-01 に Argon が agy の一覧から消えたため、Neon medium に替えた。Carbon は遅く高いので使わない(比較実験は未実施)
+            # 2026-12-01 に Argon が agy の一覧から消えたため、Neon medium に替えた(12-02 の再測定で下調べ 21/21 ×2)。Carbon は遅く高いので使わない
             "model": "gemini-4-neon-medium",
             "preamble": "Read-only investigation. Do not modify any file. "
             "Answer with the conclusion first, concisely, citing file paths. "
